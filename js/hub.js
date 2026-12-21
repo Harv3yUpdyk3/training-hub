@@ -183,13 +183,14 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
       const pace = GOAL_KM * Math.min(1, Math.max(0, (now - y0) / (y1 - y0)));
       return [{
         rides: rides.length,
-        miles: Math.round(miles),
-        km: Math.round(km),
-        pct_goal: Math.round(km / GOAL_KM * 100),
-        km_left: Math.round(kmLeft),
+        // Floored, and "to go" kept to the hundredth, so the hub never shows 5,000 before it's really there (Will wants to land on exactly 5,000 km).
+        miles: Math.floor(miles),
+        km: Math.floor(km),
+        pct_goal: Math.floor(km / GOAL_KM * 100),
+        km_left: Math.ceil(kmLeft * 100) / 100,
         km_over: Math.max(0, Math.round(km - GOAL_KM)),
         mi_over: Math.max(0, Math.round((km - GOAL_KM) / KM_MI)),
-        mi_left: Math.round(kmLeft / KM_MI),
+        mi_left: Math.ceil(kmLeft / KM_MI * 100) / 100,
         weeks_left: Math.round(weeksLeft * 10) / 10,
         km_per_week: Math.round(perWeek),
         mi_per_week: Math.round(perWeek / KM_MI),

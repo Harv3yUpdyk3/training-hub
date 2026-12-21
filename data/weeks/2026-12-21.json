@@ -1,6 +1,6 @@
 {
  "week_start": "2026-12-21",
- "updated_at": "2026-12-21T14:55:00Z",
+ "updated_at": "2026-12-21T15:00:00Z",
  "updated_by": "Claude",
  "base_mi": 45,
  "days": [
@@ -8,10 +8,10 @@
    "order": 1,
    "day": "Mon",
    "date": "2026-12-21",
-   "session": "Easy Zone 2",
-   "details": "Final push to 5,000 km: 18–20 mi easy. About 63 mi (102 km) left before today.",
+   "session": "Edgewood",
+   "details": "Edgewood route (18.32 mi on Oct 28). Easy. About 63.4 mi (102 km) left before today.",
    "target_hr": "125–145",
-   "target_miles": "18–20",
+   "target_miles": "18.3",
    "status": "Planned",
    "intensity": "Endurance"
   },
@@ -19,10 +19,10 @@
    "order": 2,
    "day": "Tue",
    "date": "2026-12-22",
-   "session": "Beltline loop",
-   "details": "Easy Beltline loop. Ride the full ~25 mi version (like Dec 20) for a buffer.",
+   "session": "Edgewood",
+   "details": "Edgewood route again, easy. After this about 26.7 mi (43 km) should be left.",
    "target_hr": "125–145",
-   "target_miles": "22–25",
+   "target_miles": "18.3",
    "status": "Planned",
    "intensity": "Endurance"
   },

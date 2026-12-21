@@ -1,0 +1,85 @@
+{
+ "week_start": "2026-12-28",
+ "updated_at": "2026-12-21T14:55:00Z",
+ "updated_by": "Claude",
+ "base_mi": 25,
+ "days": [
+  {
+   "order": 1,
+   "day": "Mon",
+   "date": "2026-12-28",
+   "session": "Rest",
+   "details": "Back from Christmas. Ride the Beltline today instead if you're home and it's dry.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 2,
+   "day": "Tue",
+   "date": "2026-12-29",
+   "session": "Beltline loop: 5,000 km",
+   "details": "The ride that finishes 5,000 km. Any dry day Dec 28–31 works; ride however many miles the hub's ring says are left, plus a mile.",
+   "target_hr": "125–145",
+   "target_miles": "22–25",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 3,
+   "day": "Wed",
+   "date": "2026-12-30",
+   "session": "Rain backup",
+   "details": "If Tuesday rains out, ride the Beltline today. Otherwise off.",
+   "target_hr": "125–145",
+   "target_miles": "0–25",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 4,
+   "day": "Thu",
+   "date": "2026-12-31",
+   "session": "Last chance",
+   "details": "Only if 5,000 km isn't done yet: ride what's left before midnight.",
+   "target_hr": "125–145",
+   "target_miles": "0–25",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 5,
+   "day": "Fri",
+   "date": "2027-01-01",
+   "session": "Easy spin",
+   "details": "New Year's Day. Optional easy spin to start 2027.",
+   "target_hr": "125–145",
+   "target_miles": "0–15",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 6,
+   "day": "Sat",
+   "date": "2027-01-02",
+   "session": "Rest",
+   "details": "Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 7,
+   "day": "Sun",
+   "date": "2027-01-03",
+   "session": "Rest",
+   "details": "Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  }
+ ]
+}

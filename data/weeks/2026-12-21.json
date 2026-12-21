@@ -1,0 +1,85 @@
+{
+ "week_start": "2026-12-21",
+ "updated_at": "2026-12-21T14:55:00Z",
+ "updated_by": "Claude",
+ "base_mi": 45,
+ "days": [
+  {
+   "order": 1,
+   "day": "Mon",
+   "date": "2026-12-21",
+   "session": "Easy Zone 2",
+   "details": "Final push to 5,000 km: 18–20 mi easy. About 63 mi (102 km) left before today.",
+   "target_hr": "125–145",
+   "target_miles": "18–20",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 2,
+   "day": "Tue",
+   "date": "2026-12-22",
+   "session": "Beltline loop",
+   "details": "Easy Beltline loop. Ride the full ~25 mi version (like Dec 20) for a buffer.",
+   "target_hr": "125–145",
+   "target_miles": "22–25",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 3,
+   "day": "Wed",
+   "date": "2026-12-23",
+   "session": "Rest",
+   "details": "Christmas travel. Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 4,
+   "day": "Thu",
+   "date": "2026-12-24",
+   "session": "Rest",
+   "details": "Christmas Eve. Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 5,
+   "day": "Fri",
+   "date": "2026-12-25",
+   "session": "Rest",
+   "details": "Christmas. Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 6,
+   "day": "Sat",
+   "date": "2026-12-26",
+   "session": "Rest",
+   "details": "Away for Christmas. Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 7,
+   "day": "Sun",
+   "date": "2026-12-27",
+   "session": "Rest",
+   "details": "Away for Christmas. Off.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  }
+ ]
+}

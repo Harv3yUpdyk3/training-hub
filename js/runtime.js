@@ -59,6 +59,8 @@
         else throw new Error('No plan for this week yet');
       } else if (ds.kind === 'weather') {
         answer = await window.planner.weather();
+      } else if (ds.kind === 'hourly') {
+        answer = await window.rideTime.forecast();
       } else if (ds.kind === 'file') {
         const r = await fetch(ds.url, { cache: 'no-cache' });
         if (!r.ok) throw new Error('Could not read ' + ds.url + ' (' + r.status + ')');

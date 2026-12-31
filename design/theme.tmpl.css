@@ -111,6 +111,26 @@ button.land:not(.pw-gh) { position: absolute; top: 12px; right: 12px; width: 34p
 @media (max-width: 40rem) { .rd-stats > div:last-child:nth-child(odd), .facts > .fact:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 h3.sec { color: var(--copper-hi); letter-spacing: .14em; }
 
+/* Best time to ride: the window, its conditions, and every daylight hour as a bar */
+.rt { display: grid; gap: 10px; }
+.rt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.rt-top b { font: 800 34px/1 var(--display); }
+.rt-day { flex-basis: 100%; font-size: 12.5px; font-weight: 600; color: var(--color-fg-muted); }
+.rt-tag { padding: 3px 9px; border-radius: 4px; font-size: 12.5px; font-weight: 600; color: var(--rt); background: color-mix(in srgb, var(--rt) 15%, transparent); }
+.rt-great { --rt: var(--color-ok); } .rt-good { --rt: #4fc0ae; } .rt-ok { --rt: var(--color-warn); } .rt-tough, .rt-skip { --rt: var(--color-bad); }
+.rt-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rt-facts div { display: grid; gap: 1px; align-content: start; }
+.rt-facts span { font-size: 12px; color: var(--color-fg-muted); }
+.rt-facts b { font: 800 19px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+@media (max-width: 30rem) { .rt-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rt p { margin: 0; font-size: 13px; }
+.rt-hours { display: flex; gap: 3px; }
+.rt-h { flex: 1 1 0; min-width: 0; display: grid; gap: 4px; justify-items: stretch; text-align: center; font-size: 11px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.rt-bar { height: 44px; display: flex; align-items: flex-end; border-radius: 3px; background: rgba(0,0,0,.18); overflow: hidden; }
+.rt-bar i { display: block; width: 100%; background: var(--rt); opacity: .4; }
+.rt-h.in { color: var(--cream); font-weight: 700; } .rt-h.in .rt-bar i { opacity: 1; }
+.rt-h.gone { opacity: .4; }
+.rt-len button { min-width: 38px; height: 30px; }
 /* Weather: two rows of seven days */
 .wx-h { font: 800 12px var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--color-fg-muted); margin: 6px 0 6px; }
 .wx-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }

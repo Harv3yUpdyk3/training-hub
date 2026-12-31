@@ -43,7 +43,7 @@ for k, v in list(ICONS.items()):
     ICONS[k] = f"<mask id='h'><rect width='24' height='24' fill='#fff'/>{holes}</mask><g mask='url(#h)'>{solid}</g>"
 # card -> (icon, colour)
 CARDS = {
-  'recap-card': ('flame', 'var(--orange)'), 'weather-card': ('sun', 'var(--copper-hi)'), 'cumulative-card': ('road', 'var(--sky)'),
+  'recap-card': ('flame', 'var(--orange)'), 'weather-card': ('sun', 'var(--copper-hi)'), 'ridetime-card': ('stopwatch', 'var(--sky)'), 'cumulative-card': ('road', 'var(--sky)'),
   'calendar-card': ('calendar', 'var(--amethyst)'), 'last4-card': ('stopwatch', 'var(--stone-hi)'), 'week-strip-card': ('wheel', 'var(--sky)'),
   'eddington-card': ('star', 'var(--copper-hi)'), 'season-totals': ('podium', 'var(--copper-hi)'),
   'plan-card': ('torch', 'var(--orange)'), 'zones-card': ('heart', 'var(--cerise)'), 'todo-card': ('cog', 'var(--copper-hi)'),

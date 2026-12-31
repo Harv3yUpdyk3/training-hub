@@ -73,8 +73,8 @@
         <div class="hero-body">
 <div class="hl-row">
             <div>
-            <span class="kick">2026 season distance</span>
-            <h2 class="hl"><span data-draw="km-done" data-source="ytd" data-row="0" data-field="km">—</span><small> <span class="u-m">km</span><span class="u-i">mi</span> of <span data-draw="goal">—</span></small></h2>
+            <span class="kick" data-season-kick>2026 season distance</span>
+            <h2 class="hl"><span data-draw="km-done" data-source="ytd" data-row="0" data-field="done">—</span><small> <span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span> of <span data-draw="goal">—</span></small></h2>
             </div>
             <div class="ring-main" data-draw="ring-main" data-source="ytd"></div>
           </div>
@@ -82,15 +82,15 @@
         </div>
         <div class="rings" data-draw="rings" data-source="ytd plan_week eddington month_goal climbs"></div>
         <div class="hrow">
-          <div data-goal="open"><span>To go</span><b><span data-draw="km-left" data-source="ytd" data-row="0" data-field="km_left">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span></small></b></div>
-          <div data-goal="open"><span>Needed per week</span><b><span data-draw="per-week" data-source="ytd" data-row="0" data-field="km_per_week">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span></small></b></div>
-          <div data-goal="done" hidden><span>Weeks left in 2026</span><b data-draw="weeks-left" data-source="ytd" data-row="0" data-field="weeks_left">—</b></div>
-          <div data-goal="done" hidden><span>Past goal</span><b>+<span data-draw="km-over" data-source="ytd" data-row="0" data-field="km_over">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span></small></b></div>
-          <div><span>Vs even pace</span>
-            <b class="ok" data-pace="ahead" hidden>+<span data-draw="pace-gap" data-source="ytd" data-row="0" data-field="pace_gap_km">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span> ahead</small></b>
-            <b class="bad" data-pace="behind" hidden>−<span data-draw="pace-gap-b" data-source="ytd" data-row="0" data-field="pace_gap_km">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span> behind</small></b>
+          <div data-goal="open"><span>To go</span><b><span data-draw="km-left" data-source="ytd" data-row="0" data-field="left">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span></small></b></div>
+          <div data-goal="open"><span>Needed per week</span><b><span data-draw="per-week" data-source="ytd" data-row="0" data-field="per_week">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span></small></b></div>
+          <div data-goal="done unset" hidden><span>Weeks left in <span data-yr>2026</span></span><b data-draw="weeks-left" data-source="ytd" data-row="0" data-field="weeks_left">—</b></div>
+          <div data-goal="done" hidden><span>Past goal</span><b>+<span data-draw="km-over" data-source="ytd" data-row="0" data-field="over">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span></small></b></div>
+          <div data-goal="open done"><span>Vs even pace</span>
+            <b class="ok" data-pace="ahead" hidden>+<span data-draw="pace-gap" data-source="ytd" data-row="0" data-field="gap">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span> ahead</small></b>
+            <b class="bad" data-pace="behind" hidden>−<span data-draw="pace-gap-b" data-source="ytd" data-row="0" data-field="gap">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span> behind</small></b>
           </div>
-          <div><span>Vs 2025, same date</span><b><span data-draw="yoy" data-source="yoy" data-row="0" data-field="diff_km">—</span> <small><span class="u-m">km</span><span class="u-i">mi</span></small></b></div>
+          <div><span>Vs <span data-yr-prev>2025</span>, same date</span><b><span data-draw="yoy" data-source="yoy" data-row="0" data-field="diff">—</span> <small><span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span></small></b></div>
         </div>
       </div>
 
@@ -122,13 +122,13 @@
       </div>
 
       <div class="card" id="cumulative-card">
-        <div class="card-h"><h2>Distance</h2><span class="units dv" role="group" aria-label="Distance view"><button type="button" data-dist-view="year" aria-pressed="true">2026</button><button type="button" data-dist-view="all" aria-pressed="false">All time</button></span></div>
-        <p class="note" data-dist-note="year">Running total, <span class="u-m">km</span><span class="u-i">mi</span> · gray = 2025 · dashed = even pace · each month is shaded by its distance, with its total on top</p>
-        <p class="note" data-dist-note="all" hidden>Running total for every year, <span class="u-m">km</span><span class="u-i">mi</span>, so you can compare pace on any date</p>
-        <div class="chart" data-draw="cum-chart" data-source="cumulative cumulative_2025 monthly cumulative_all"></div>
+        <div class="card-h"><h2 data-season-title>Distance</h2><span class="units dv" role="group" aria-label="Distance view"><button type="button" data-dist-view="year" aria-pressed="true" data-yr>2026</button><button type="button" data-dist-view="all" aria-pressed="false">All time</button></span></div>
+        <p class="note" data-dist-note="year">Running total, <span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span> · gray = <span data-yr-prev>2025</span><span data-goal="open done"> · dashed = even pace</span> · each month is shaded by its <span data-season-word>distance</span>, with its total on top</p>
+        <p class="note" data-dist-note="all" hidden>Running total for every year, <span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span>, so you can compare pace on any date</p>
+        <div class="chart" data-draw="cum-chart" data-source="cumulative cumulative_prev monthly cumulative_all"></div>
       </div>
       <div class="card" id="calendar-card">
-        <div class="card-h"><h2>Ride calendar</h2><span class="note">Each square is a day in 2026, coloured by distance; the brightest are Eddington 55 days</span></div>
+        <div class="card-h"><h2>Ride calendar</h2><span class="note">Each square is a day in <span data-yr>2026</span>, coloured by distance; the brightest are Eddington 55 days</span></div>
         <div class="scroll"><div class="chart short heat-svg" data-draw="heatmap" data-source="days"></div></div>
       </div>
 
@@ -187,7 +187,7 @@
         <p class="note">Your Eddington number E is the largest number of days you've ridden at least E <span class="u-m">km</span><span class="u-i">miles</span>. Each row is a level above yours: how many more days of that distance it needs.</p>
       </div>
       <div class="card" id="season-totals">
-        <div class="card-h"><h2>Season totals</h2><span class="note">All 2026 activities</span></div>
+        <div class="card-h"><h2>Season totals</h2><span class="note">All <span data-yr>2026</span> rides</span></div>
         <div class="facts top">
           <div class="fact"><span>Distance, <span class="u-m">km</span><span class="u-i">mi</span></span><b data-draw="mi-done" data-source="ytd" data-row="0" data-field="miles">—</b></div>
           <div class="fact"><span>Climbing, <span class="u-m">m</span><span class="u-i">ft</span></span><b data-draw="ft-done" data-source="ytd" data-row="0" data-field="elev_ft">—</b></div>
@@ -267,11 +267,11 @@
     <!-- RIDES -->
     <section class="hub-page" id="rides" role="tabpanel" hidden>
       <div class="ph">
-        <div><h1>Rides</h1><p>Every 2026 ride. Tap one in the log to see it above.</p></div>
+        <div><h1>Rides</h1><p>This year and last. Tap a ride in the log to see it above.</p></div>
       </div>
       <div class="card" id="year-card">
         <div class="card-h"><h2>2026 so far</h2><span class="note">Every ride this year</span></div>
-        <div class="yr" data-draw="year-review" data-source="rides rides_all eddington legends"></div>
+        <div class="yr" data-draw="year-review" data-source="rides rides_prev rides_all eddington legends"></div>
       </div>
       <div class="card" id="ride-detail-card">
         <div class="card-h"><h2>Ride detail</h2><span class="note">Tap any ride in the ride log</span><button type="button" class="share-btn" data-share="ride">Share</button></div>
@@ -312,7 +312,7 @@
         <div class="card-h"><h2>Month report</h2><span class="note"><span data-draw="mr-month" data-source="month_report" data-row="0" data-field="month">—</span> 1–<span data-draw="mr-day" data-source="month_report" data-row="0" data-field="day">—</span> vs the same days of <span data-draw="mr-prev" data-source="month_report" data-row="0" data-field="prev_month">—</span></span></div>
         <div class="mreport" data-draw="mr-tiles" data-source="month_report" data-row-key="metric"></div>
         <div class="mgoal">
-          <div class="mgoal-h"><span><b data-draw="mg-month" data-source="month_goal" data-row="0" data-field="month">—</b> goal: <b data-draw="mg-done" data-source="month_goal" data-row="0" data-field="km">—</b> of <b data-draw="mg-target" data-source="month_goal" data-row="0" data-field="target_km">—</b> <span class="u-m">km</span><span class="u-i">mi</span>, the monthly share of the season goal</span><span class="delta" data-draw="mg-pct" data-source="month_goal" data-row="0" data-field="pct">—</span></div>
+          <div class="mgoal-h"><span><b data-draw="mg-month" data-source="month_goal" data-row="0" data-field="month">—</b> goal: <b data-draw="mg-done" data-source="month_goal" data-row="0" data-field="v">—</b> of <b data-draw="mg-target" data-source="month_goal" data-row="0" data-field="target">—</b> <span class="u-m" data-gu="m">km</span><span class="u-i" data-gu="i">mi</span>, the monthly share of the season goal</span><span class="delta" data-draw="mg-pct" data-source="month_goal" data-row="0" data-field="pct">—</span></div>
           <div class="goal-track" data-draw="mg-bar" data-source="month_goal"></div>
         </div>
       </div>
@@ -324,10 +324,10 @@
           </div>
       </div>
       <div class="card" id="bests-card">
-        <div class="card-h"><h2>2026 bests vs 2025</h2><span class="note">From Strava best efforts · green = better this year</span></div>
+        <div class="card-h"><h2><span data-best-yr="a">2026</span> bests vs <span data-best-yr="b">2025</span></h2><span class="note">From Strava best efforts · green = better this year</span></div>
         <div class="scroll">
           <table class="tbl" data-source="bests_cmp" data-row-key="order">
-            <thead><tr><th data-field="effort">Effort</th><th data-field="v2026" class="num">2026</th><th data-field="d2026" class="wide-only">Set</th><th data-field="v2025" class="num">2025</th><th data-field="change_pct" class="num">Change</th></tr></thead>
+            <thead><tr><th data-field="effort">Effort</th><th data-field="v_a" class="num" data-best-yr="a">2026</th><th data-field="d_a" class="wide-only">Set</th><th data-field="v_b" class="num" data-best-yr="b">2025</th><th data-field="change_pct" class="num">Change</th></tr></thead>
             <tbody data-draw="bests-rows"></tbody>
           </table>
         </div>

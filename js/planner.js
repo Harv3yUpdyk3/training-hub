@@ -196,11 +196,12 @@
   // Strava rides by date this week, and the miles the season goal needs this week.
   const liveNumbers = () => {
     const D = window.dash;
-    const g = D && D.data('rides');
+    const g = D && D.data('rides_recent');
     const byDate = g && g.status === 'ok' ? d3.rollup(g.data, (v) => d3.sum(v, (r) => r.miles), (r) => r.date) : null;
     const y = D && D.data('ytd');
     const yr = y && y.status === 'ok' && y.data.length ? y.data[0] : null;
-    const need = yr ? Math.round(yr.km_per_week / 1.609344) : null;
+    // Only a distance season has a per-week mileage need; a climbing season keeps the week's own plan.
+    const need = yr && yr.km_per_week != null ? Math.round(yr.km_per_week / 1.609344) : null;
     return { byDate, need };
   };
 

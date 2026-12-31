@@ -48,6 +48,8 @@
   let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return; }
+    // Opened again in a new year (the app stayed open over New Year): start fresh so "this year" moves on.
+    if (new Date().getFullYear() !== window.HUB_CONFIG.year) { location.reload(); return; }
     if (hiddenAt && Date.now() - hiddenAt > 10 * 6e4 && window.strava.ready()) sync.click();
   });
 

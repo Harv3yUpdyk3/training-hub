@@ -2042,6 +2042,68 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
 
 
+  // Best time to ride: today's best daylight window for the picked ride length, or tomorrow's once today has none left.
+  const paintLen = () => document.querySelectorAll('[data-rt-len]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.rtLen) === window.rideTime.getLength())));
+  document.querySelectorAll('[data-rt-len]').forEach((b) => b.addEventListener('click', () => { window.rideTime.setLength(Number(b.dataset.rtLen)); paintLen(); dash.draw('ridetime'); }));
+  paintLen();
+  const hour12 = (h) => String((h + 11) % 12 + 1);
+  const clock12 = (m) => hour12(Math.floor(m / 60)) + ':' + String(m % 60).padStart(2, '0') + (m % 1440 < 720 ? ' AM' : ' PM');
+  const rtSpan = (w) => {
+    if (w.now) return 'Now to ' + clock12(w.end);
+    const s = w.start / 60, e = w.end / 60, half = (h) => (h % 24 < 12 ? ' AM' : ' PM');
+    return hour12(s) + (half(s) === half(e) ? '' : half(s)) + '–' + hour12(e) + half(e);
+  };
+  const compass = (d) => ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'][Math.round(d / 45) % 8];
+  dash.draw('ridetime', (box) => {
+    const g = dash.data('hourly');
+    if (failed(box, 'hourly')) return;
+    box.replaceChildren();
+    if (g.status !== 'ok') return;
+    const RT = window.rideTime, { minute, today, tomorrow } = RT.plan(g.data, RT.getLength());
+    const tb = today && today.best, nb = tomorrow && tomorrow.best;
+    const washout = tb && nb && tb.score < RT.SKIP && nb.score >= RT.SKIP + 10;
+    const day = tb && !washout ? today : nb ? tomorrow : null;
+    if (!day) { box.append(el('p', 'note', 'No daylight window that long today or tomorrow. Try a shorter ride.')); return; }
+    const b = day.best, isToday = day === today;
+    const temp = (f) => Math.round(isImp() ? f : (f - 32) * 5 / 9) + '°';
+    const speed = (v) => Math.round(isImp() ? v : v * KM_MI), unit = isImp() ? ' mph' : ' km/h';
+    const tag = (w) => { const r = RT.rating(w.score); return el('span', 'rt-tag rt-' + r.tone, r.word + (w.why && r.tone !== 'great' ? ', ' + w.why : '')); };
+
+    const top = el('div', 'rt-top');
+    top.append(el('span', 'rt-day', isToday ? 'Today' : washout ? 'Better tomorrow. Today: ' + RT.rating(tb.score).word + ', ' + tb.why : 'Tomorrow (no daylight window left today)'), el('b', null, rtSpan(b)), tag(b));
+
+    const facts = el('div', 'rt-facts');
+    const fact = (k, v, sub) => { const d = el('div'); d.append(el('span', null, k), el('b', null, v), el('span', null, sub)); facts.append(d); };
+    fact('Temperature', temp(b.temp), 'feels ' + temp(b.feel));
+    fact('Wind', speed(b.wind) + unit, 'gusts to ' + speed(b.gust));
+    fact(b.snow ? 'Snow' : 'Rain', Math.round(b.chance) + '%', 'highest chance');
+    fact('Sunset', clock12(day.sunset), 'sunrise ' + clock12(day.sunrise));
+
+    const hours = el('div', 'rt-hours');
+    for (let h = Math.floor(day.sunrise / 60); h < Math.ceil(day.sunset / 60); h++) {
+      const x = day.hours.get(h);
+      if (!x) continue;
+      const r = RT.rating(x.score);
+      const c = el('div', 'rt-h rt-' + r.tone + (h * 60 < b.end && h * 60 + 60 > b.start ? ' in' : '') + (isToday && h * 60 + 60 <= minute ? ' gone' : ''));
+      const bar = el('div', 'rt-bar'), fill = el('i');
+      fill.style.height = Math.max(8, x.score) + '%';
+      bar.append(fill);
+      c.append(bar, el('span', null, hour12(h)));
+      c.title = clock12(h * 60) + ': ' + r.word + ', ' + temp(x.temp) + ', wind ' + speed(x.wind) + unit + ', ' + Math.round(x.chance) + '% rain';
+      hours.append(c);
+    }
+    box.append(top, facts);
+    if (b.wind >= 4) box.append(el('p', null, 'Head out ' + compass(b.dir) + ' into the wind for a tailwind home.'));
+    box.append(hours);
+    if (isToday && nb) box.append(el('p', null, 'Tomorrow: ' + rtSpan(nb) + ', ' + RT.rating(nb.score).word + ', ' + temp(nb.temp)));
+    box.append(el('p', 'note', 'Each bar is a daylight hour; taller is better for temperature, wind and rain. Atlanta, Open-Meteo forecast.'));
+  });
+  // Keep "now" and the forecast current while the app stays open (the forecast itself refetches after 30 minutes).
+  const rtTick = () => { if (!document.hidden && dash.data('hourly').status !== 'loading') dash.refresh('hourly'); };
+  setInterval(rtTick, 5 * 6e4);
+  document.addEventListener('visibilitychange', rtTick);
+  document.getElementById('sync').addEventListener('click', rtTick);
+
   // Weather: this week and next, Monday to Sunday, with the planned ride under each day.
   const WX_ICON = {
     Sunny: '<circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',

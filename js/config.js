@@ -18,6 +18,7 @@ window.HUB_CONFIG = {
     gear: { kind: 'query', tool: 'get_gear', args: { gear_types: ['Bike'] } },
     streak: { kind: 'query', tool: 'get_active_streak', args: {} },
     weather: { kind: 'weather' },
+    hourly: { kind: 'hourly' },
     bests: { kind: 'file', url: 'data/bests.json' },
     bests_yoy: { kind: 'file', url: 'data/bests_yoy.json' },
     plan_next: { kind: 'week', offset: 7 },

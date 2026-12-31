@@ -1,10 +1,28 @@
 // The hub's own charts and calculations, ported unchanged from the dashboard.
 const KM_MI = 1.609344, M_FT = 0.3048; // km per mile, m per foot
-const GOAL_KM = 5000; // the 2026 season goal
+// The season follows the calendar year (HUB_CONFIG.year is the phone's current year).
+const YEAR = window.HUB_CONFIG.year, PREV = YEAR - 1;
+// Each year's goal. metric 'distance' counts km, 'climb' counts metres of elevation gain.
+// target null means no number is picked yet: the hub shows the total with no goal.
+// 2027: climbing, training for the Tour de France cols; 50,000 m is Will's pick (Dec 31, 2026).
+// Change a number here to change the goal everywhere in the hub.
+const SEASONS = {
+  // 2026: 3,000 miles was the real goal (Will, Dec 31, 2026), not the 5,000 km the hub showed before.
+  2026: { metric: 'distance', target: 3000 * KM_MI },
+  2027: { metric: 'climb', target: 50000 },
+};
+const seasonOf = (y) => SEASONS[y] || { metric: 'climb', target: null };
+const SEASON = seasonOf(YEAR);
+const CLIMB = SEASON.metric === 'climb';
+const GOAL = SEASON.target; // km or m, or null
 const ED_GOAL_MI = 55; // Will's Eddington goal, in miles
 const ED_GOAL_KM = Math.round(ED_GOAL_MI * KM_MI); // the same goal in km (89)
 // The 2027 goal climbs (elevation gain from the usual start, per cols-cyclisme.com).
 const COLOMBIER_M = 1255, TOURMALET_M = 1404;
+// A ride's contribution to a season goal, in km (distance) or m (climb).
+const goalVal = (r, metric = SEASON.metric) => (metric === 'climb' ? r.elev_ft * 0.3048 : r.miles * KM_MI);
+// The same in imperial: mi or ft.
+const toImp = (v, metric = SEASON.metric) => (metric === 'climb' ? v / 0.3048 : v / KM_MI);
 // Only bike rides count anywhere in the hub: not e-bike rides (Will, Nov 3 and Nov 15 2026),
 // runs or walks. The rides loader drops everything else, so every total starts from rides.
 const isRide = (r) => /Ride/.test(r.sport_type || 'Ride') && !/^E(Bike|MountainBike)Ride$/.test(r.sport_type || '');
@@ -39,7 +57,8 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     },
   };
   dash.loader('rides', ridesLoader);
-  dash.loader('rides_2025', ridesLoader);
+  dash.loader('rides_prev', ridesLoader);
+  dash.loader('rides_recent', ridesLoader);
   dash.loader('rides_all', ridesLoader);
 
   dash.loader('bests', {
@@ -55,29 +74,29 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     },
   });
 
-  dash.calc('cumulative_2025', {
-    inputs: ['rides_2025'],
-    title: 'Running total, 2025',
-    description: '2025 km per ride day added up through the year (miles × 1.609344), each date moved to the same month and day of 2026 so the two years share an axis.',
-    fn: (rides_2025) => {
-      const by = d3.rollup(rides_2025.filter((r) => r.date.slice(5) !== '02-29'), (v) => d3.sum(v, (r) => r.miles), (r) => r.date);
+  dash.calc('cumulative_prev', {
+    inputs: ['rides_prev'],
+    title: 'Running total, last year',
+    description: 'Last year\'s season measure per ride day (km = miles × 1.609344, or climbing m = ft × 0.3048, whichever this year\'s goal counts) added up through the year, each date moved to the same month and day of this year so the two years share an axis.',
+    fn: (rides_prev) => {
+      const by = d3.rollup(rides_prev.filter((r) => r.date.slice(5) !== '02-29'), (v) => d3.sum(v, (r) => goalVal(r)), (r) => r.date);
       let total = 0;
-      return [...by].sort((a, b) => d3.ascending(a[0], b[0])).map(([date, mi]) => {
-        total += mi * KM_MI;
-        return { date: '2026' + date.slice(4), km_total: Math.round(total) };
+      return [...by].sort((a, b) => d3.ascending(a[0], b[0])).map(([date, v]) => {
+        total += v;
+        return { date: YEAR + date.slice(4), v_total: Math.round(total) };
       });
     },
   });
 
   dash.calc('yoy', {
-    inputs: ['rides', 'rides_2025'],
-    title: '2026 vs 2025 to the same date',
-    description: 'Km ridden from Jan 1 to today\'s month and day, this year and last (miles × 1.609344), and the difference.',
-    fn: (rides, rides_2025) => {
+    inputs: ['rides', 'rides_prev'],
+    title: 'This year vs last year to the same date',
+    description: 'The season measure (km = miles × 1.609344, or climbing m = ft × 0.3048) from Jan 1 to today\'s month and day, this year and last, and the difference (also in mi or ft).',
+    fn: (rides, rides_prev) => {
       const md = d3.timeFormat('%m-%d')(new Date());
-      const km = (v) => Math.round(d3.sum(v.filter((r) => r.date.slice(5) <= md), (r) => r.miles) * KM_MI);
-      const a = km(rides), b = km(rides_2025);
-      return [{ km_2026: a, km_2025: b, diff_km: a - b, diff_mi: Math.round((a - b) / KM_MI) }];
+      const sum = (v) => d3.sum(v.filter((r) => r.date.slice(5) <= md), (r) => goalVal(r));
+      const a = sum(rides), b = sum(rides_prev);
+      return [{ now: Math.round(a), prev: Math.round(b), diff: Math.round(a - b), diff_i: Math.round(toImp(a - b)) }];
     },
   });
 
@@ -170,90 +189,55 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
   dash.calc('ytd', {
     inputs: ['rides'],
-    title: '2026 distance vs the season goal',
-    description: 'Adds up every 2026 activity (miles × 1.609344 = km), spreads what is left of the goal over the weeks to Dec 31, and compares the total with even pace (goal × share of the year gone).',
+    title: 'This year against the season goal',
+    description: 'Adds up every ride this year: distance (miles × 1.609344 = km), climbing (ft × 0.3048 = m), hours. For the season goal (distance in km, or climbing in m), spreads what is left over the weeks to Dec 31 and compares the total with even pace (goal × share of the year gone). With no goal picked, only the totals.',
     fn: (rides) => {
       const miles = d3.sum(rides, (r) => r.miles);
       const km = miles * KM_MI;
-      const kmLeft = Math.max(0, GOAL_KM - km);
+      const elevFt = d3.sum(rides, (r) => r.elev_ft);
+      const done = d3.sum(rides, (r) => goalVal(r));
       const now = Date.now();
-      const y0 = Date.UTC(2026, 0, 1), y1 = Date.UTC(2027, 0, 1);
+      const y0 = new Date(YEAR, 0, 1).getTime(), y1 = new Date(YEAR + 1, 0, 1).getTime();
       const weeksLeft = Math.max(0, (y1 - now) / (7 * 864e5));
-      const perWeek = weeksLeft > 0 ? kmLeft / weeksLeft : 0;
-      const pace = GOAL_KM * Math.min(1, Math.max(0, (now - y0) / (y1 - y0)));
+      const set = GOAL != null;
+      const left = set ? Math.max(0, GOAL - done) : null;
+      const perWeek = set ? (weeksLeft > 0 ? left / weeksLeft : 0) : null;
+      const pace = set ? GOAL * Math.min(1, Math.max(0, (now - y0) / (y1 - y0))) : null;
+      const r0 = (v) => (v == null ? null : Math.round(v));
+      // Distance is floored and "to go" kept to the hundredth, so the hub never shows the goal before it's
+      // really there. Climbing is whole metres or feet.
+      const upTo = (v) => (v == null ? null : CLIMB ? Math.ceil(v) : Math.ceil(v * 100) / 100);
       return [{
+        goal_set: set,
         rides: rides.length,
-        // Floored, and "to go" kept to the hundredth, so the hub never shows 5,000 before it's really there (Will wants to land on exactly 5,000 km).
         miles: Math.floor(miles),
         km: Math.floor(km),
-        pct_goal: Math.floor(km / GOAL_KM * 100),
-        km_left: Math.ceil(kmLeft * 100) / 100,
-        km_over: Math.max(0, Math.round(km - GOAL_KM)),
-        mi_over: Math.max(0, Math.round((km - GOAL_KM) / KM_MI)),
-        mi_left: Math.ceil(kmLeft / KM_MI * 100) / 100,
+        done: Math.floor(done),
+        done_i: Math.floor(toImp(done)),
+        pct_goal: set ? Math.floor(done / GOAL * 100) : null,
+        left: upTo(left),
+        left_i: set ? upTo(toImp(left)) : null,
+        over: set ? Math.max(0, Math.round(done - GOAL)) : null,
+        over_i: set ? Math.max(0, Math.round(toImp(done - GOAL))) : null,
         weeks_left: Math.round(weeksLeft * 10) / 10,
-        km_per_week: Math.round(perWeek),
-        mi_per_week: Math.round(perWeek / KM_MI),
-        pace_km: Math.round(pace),
-        pace_gap_km: Math.round(km - pace),
-        pace_gap_mi: Math.round((km - pace) / KM_MI),
-        elev_ft: Math.round(d3.sum(rides, (r) => r.elev_ft)),
-        elev_m: Math.round(d3.sum(rides, (r) => r.elev_ft) * 0.3048),
+        per_week: r0(perWeek),
+        per_week_i: set ? r0(toImp(perWeek)) : null,
+        // What the distance goal needs per week (the planner's rebalancing uses it); none in a climbing season.
+        km_per_week: CLIMB ? null : r0(perWeek),
+        pace: r0(pace),
+        pace_i: set ? r0(toImp(pace)) : null,
+        gap: set ? Math.round(done - pace) : null,
+        gap_i: set ? Math.round(toImp(done - pace)) : null,
+        elev_ft: Math.round(elevFt),
+        elev_m: Math.round(elevFt * 0.3048),
         hours: Math.round(d3.sum(rides, (r) => r.moving_s) / 3600),
       }];
     },
   });
 
-  dash.loader('hr_samples', {
-    description: 'Takes the 12 most recent activities and asks Strava for each one\'s heart rate and time streams (200 points per ride); one row per sample, with the seconds since the previous sample. Rides without heart rate are skipped.',
-    fn: async ({ answer, call }) => {
-      const parse = (a) => (typeof a === 'string' ? JSON.parse(a) : a);
-      const page = parse(answer);
-      if (!page || !Array.isArray(page.activities)) throw new Error('Strava answer had no activities list. Keys: ' + Object.keys(page || {}).join(', '));
-      const rows = [];
-      for (const a of page.activities) {
-        const s = parse(await call('get_activity_streams', { activity_id: String(a.id), streams: ['time', 'heart_rate'], resolution: 200 }));
-        if (!s || !Array.isArray(s.heart_rate) || !Array.isArray(s.time)) continue;
-        for (let i = 1; i < s.time.length; i++) {
-          rows.push({ activity_id: String(a.id), date: String(a.start_local || '').slice(0, 10), name: a.name, dt_s: s.time[i] - s.time[i - 1], hr: s.heart_rate[i] });
-        }
-      }
-      return { columns: ['activity_id', 'date', 'name', 'dt_s', 'hr'], rows };
-    },
-  });
-
-  dash.calc('zone_time', {
-    inputs: ['hr_samples', 'zones'],
-    title: 'Minutes per heart rate zone, recent rides',
-    description: 'Each sample\'s seconds (gaps over 60 s count as 60, so stops don\'t pile up) go to the zone its heart rate falls in; Z1 + Z2 is easy, Z3 and up is hard.',
-    fn: (hr_samples, zones) => {
-      const zs = [...zones].sort((a, b) => a.lo - b.lo);
-      const zi = (hr) => { let k = 0; zs.forEach((z, i) => { if (hr >= z.lo) k = i; }); return k; };
-      return d3.groups(hr_samples, (s) => s.activity_id).map(([activity_id, v]) => {
-        const sec = [0, 0, 0, 0, 0];
-        for (const s of v) if (s.hr > 0) sec[Math.min(4, zi(s.hr))] += Math.min(60, Math.max(0, s.dt_s));
-        const total = d3.sum(sec) || 1;
-        return {
-          activity_id, date: v[0].date, name: v[0].name,
-          z1: Math.round(sec[0] / 60), z2: Math.round(sec[1] / 60), z3: Math.round(sec[2] / 60), z4: Math.round(sec[3] / 60), z5: Math.round(sec[4] / 60),
-          easy_pct: Math.round((sec[0] + sec[1]) / total * 100),
-        };
-      }).sort((a, b) => d3.ascending(a.date, b.date));
-    },
-  });
-
-  dash.calc('zone_sum', {
-    inputs: ['zone_time'],
-    title: 'Easy share, recent rides',
-    description: 'Share of all zone minutes in Z1 + Z2 across the recent rides with heart rate.',
-    fn: (zone_time) => {
-      const easy = d3.sum(zone_time, (r) => r.z1 + r.z2), all = d3.sum(zone_time, (r) => r.z1 + r.z2 + r.z3 + r.z4 + r.z5);
-      return [{ rides: zone_time.length, easy_pct: all ? Math.round(easy / all * 100) : null, hard_pct: all ? 100 - Math.round(easy / all * 100) : null }];
-    },
-  });
 
   dash.calc('month_report', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'This month vs last month, to the same day',
     description: 'Rides from the 1st of this month to today, against the 1st of last month to the same day (or its last day); km = miles × 1.609344; change in percent, blank when last month is zero.',
     fn: (rides) => {
@@ -277,18 +261,19 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   });
 
   dash.calc('week', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'This week so far',
-    description: 'Activities since the most recent Monday (local date), with their total miles.',
+    description: 'Rides since the most recent Monday (local date, so a week that starts in late December keeps its December rides), with their total miles and climbing (ft × 0.3048 = m).',
     fn: (rides) => {
       const iso = window.planner.monday();
       const wk = rides.filter((r) => r.date >= iso);
-      return [{ week_of: iso, rides: wk.length, miles: Math.round(d3.sum(wk, (r) => r.miles) * 10) / 10, km: Math.round(d3.sum(wk, (r) => r.miles) * 16.09344) / 10 }];
+      const ft = d3.sum(wk, (r) => r.elev_ft);
+      return [{ week_of: iso, rides: wk.length, miles: Math.round(d3.sum(wk, (r) => r.miles) * 10) / 10, km: Math.round(d3.sum(wk, (r) => r.miles) * 16.09344) / 10, elev_ft: Math.round(ft), elev_m: Math.round(ft * 0.3048) }];
     },
   });
 
   dash.calc('period', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'Last 4 weeks vs the 4 before',
     description: 'Totals for the last 28 days (today included) and the 28 days before them, with the change in percent (blank when the earlier period is zero).',
     fn: (rides) => {
@@ -312,14 +297,14 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
   dash.calc('days', {
     inputs: ['rides'],
-    title: 'Km per day, 2026',
+    title: 'Km per day, this year',
     description: 'Miles per calendar day converted to km (× 1.609344), with the number of activities.',
     fn: (rides) => d3.rollups(rides, (v) => ({ km: Math.round(d3.sum(v, (r) => r.miles) * KM_MI * 10) / 10, rides: v.length }), (r) => r.date)
       .sort((a, b) => d3.ascending(a[0], b[0])).map(([date, v]) => ({ date, km: v.km, rides: v.rides })),
   });
 
   dash.calc('weekly', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'Weekly totals, last 16 weeks',
     description: 'Activities grouped by Monday-start week for the 16 weeks to this one: km (miles × 1.609344), miles, climbing ft, moving hours, ride count and summed Relative Effort.',
     fn: (rides) => {
@@ -347,31 +332,32 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
   dash.calc('monthly', {
     inputs: ['rides'],
-    title: 'Km by month, 2026',
-    description: 'Miles per calendar month, converted to km (× 1.609344).',
+    title: 'By month, this year',
+    description: 'Miles per calendar month, converted to km (× 1.609344), and the season measure (km, or climbing m = ft × 0.3048).',
     fn: (rides) => {
       const by = new Map();
-      for (let m = 1; m <= 12; m++) by.set('2026-' + String(m).padStart(2, '0'), { miles: 0, rides: 0 });
+      for (let m = 1; m <= 12; m++) by.set(YEAR + '-' + String(m).padStart(2, '0'), { miles: 0, rides: 0, v: 0 });
       for (const r of rides) {
         const v = by.get(r.date.slice(0, 7));
         if (!v) continue;
         v.miles += r.miles;
+        v.v += goalVal(r);
         v.rides += 1;
       }
-      return [...by].map(([month, v]) => ({ month, rides: v.rides, km: Math.round(v.miles * KM_MI) }));
+      return [...by].map(([month, v]) => ({ month, rides: v.rides, km: Math.round(v.miles * KM_MI), v: Math.round(v.v) }));
     },
   });
 
   dash.calc('cumulative', {
     inputs: ['rides'],
-    title: 'Running total, 2026',
-    description: 'Km per ride day, added up through the year (miles × 1.609344).',
+    title: 'Running total, this year',
+    description: 'The season measure per ride day (km = miles × 1.609344, or climbing m = ft × 0.3048), added up through the year.',
     fn: (rides) => {
-      const by = d3.rollup(rides, (v) => d3.sum(v, (r) => r.miles), (r) => r.date);
+      const by = d3.rollup(rides, (v) => d3.sum(v, (r) => goalVal(r)), (r) => r.date);
       let total = 0;
-      return [...by].sort((a, b) => d3.ascending(a[0], b[0])).map(([date, mi]) => {
-        total += mi * KM_MI;
-        return { date, km_total: Math.round(total) };
+      return [...by].sort((a, b) => d3.ascending(a[0], b[0])).map(([date, v]) => {
+        total += v;
+        return { date, v_total: Math.round(total) };
       });
     },
   });
@@ -379,21 +365,21 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   dash.calc('cumulative_all', {
     inputs: ['rides_all'],
     title: 'Running total by year, all time',
-    description: 'For every year on Strava, km added up day by day through that year (miles × 1.609344).',
+    description: 'For every year on Strava, the season measure (km = miles × 1.609344, or climbing m = ft × 0.3048) added up day by day through that year.',
     fn: (rides) => {
       const byYear = d3.group(rides, (r) => r.date.slice(0, 4));
       return [...byYear].sort((a, b) => d3.ascending(a[0], b[0])).map(([year, v]) => {
         let total = 0;
-        const pts = [...d3.rollup(v, (x) => d3.sum(x, (r) => r.miles), (r) => r.date)].sort((a, b) => d3.ascending(a[0], b[0]))
-          .map(([date, mi]) => { total += mi * KM_MI; return { date, km_total: Math.round(total) }; });
-        return { year: +year, km: Math.round(total), pts };
+        const pts = [...d3.rollup(v, (x) => d3.sum(x, (r) => goalVal(r)), (r) => r.date)].sort((a, b) => d3.ascending(a[0], b[0]))
+          .map(([date, x]) => { total += x; return { date, v_total: Math.round(total) }; });
+        return { year: +year, v: Math.round(total), pts };
       });
     },
   });
 
   dash.calc('records', {
     inputs: ['rides'],
-    title: '2026 records',
+    title: 'This year\'s records',
     description: 'Longest single activity, the one with most climbing, the biggest Monday-start week and the biggest calendar month (miles × 1.609344 for km).',
     fn: (rides) => {
       if (!rides.length) return [];
@@ -448,13 +434,14 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   });
 
   dash.calc('fitness', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'Fitness, fatigue and form',
     description: 'Strava Relative Effort per day (rides without heart rate count as 0), smoothed over 42 days for fitness and 7 days for fatigue (exponential averages); form = fitness − fatigue. The last 120 days.',
     fn: (rides) => {
       const f = d3.timeFormat('%Y-%m-%d');
       const by = d3.rollup(rides, (v) => d3.sum(v, (r) => r.relative_effort || 0), (r) => r.date);
-      const days = d3.timeDay.range(new Date(2026, 0, 1), d3.timeDay.offset(d3.timeDay.floor(new Date()), 1));
+      // Warm up from Jan 1 last year, so January doesn't start from zero.
+      const days = d3.timeDay.range(new Date(PREV, 0, 1), d3.timeDay.offset(d3.timeDay.floor(new Date()), 1));
       let ctl = 0, atl = 0;
       const out = days.map((d) => {
         const load = by.get(f(d)) || 0;
@@ -487,17 +474,18 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
   dash.calc('bests_cmp', {
     inputs: ['bests_yoy'],
-    title: '2026 bests vs 2025',
-    description: 'Each best effort type side by side for 2026 and 2025; for times lower is better, for distance and climbing higher is better; change in percent against 2025.',
+    title: 'Best efforts, latest year vs the year before',
+    description: 'Each best effort type side by side for the latest year in the file and the year before it; for times lower is better, for distance and climbing higher is better; change in percent against the year before.',
     fn: (bests_yoy) => {
+      const yA = d3.max(bests_yoy, (b) => b.year) || YEAR, yB = yA - 1;
       const order = ['Fastest10k', 'Fastest20k', 'Fastest40k', 'Fastest50k', 'Fastest100k', 'LongestActivity', 'MostElevationGain', 'BiggestClimb'];
       const label = { Fastest10k: 'Fastest 10K', Fastest20k: 'Fastest 20K', Fastest40k: 'Fastest 40K', Fastest50k: 'Fastest 50K', Fastest100k: 'Fastest 100K', LongestActivity: 'Longest ride', MostElevationGain: 'Most climbing in a ride', BiggestClimb: 'Biggest single climb' };
       return order.map((t, i) => {
-        const a = bests_yoy.find((b) => b.type === t && b.year === 2026), b = bests_yoy.find((x) => x.type === t && x.year === 2025);
+        const a = bests_yoy.find((b) => b.type === t && b.year === yA), b = bests_yoy.find((x) => x.type === t && x.year === yB);
         if (!a && !b) return null;
         const time = t.startsWith('Fastest');
         const better = a && b ? (time ? a.value < b.value : a.value > b.value) : null;
-        return { order: i + 1, type: t, effort: label[t], kind: time ? 'time' : t === 'LongestActivity' ? 'distance' : 'climb', v2026: a ? a.value : null, d2026: a ? a.date : null, v2025: b ? b.value : null, better, change_pct: a && b ? Math.round((a.value / b.value - 1) * 100) : null };
+        return { year_a: yA, year_b: yB, order: i + 1, type: t, effort: label[t], kind: time ? 'time' : t === 'LongestActivity' ? 'distance' : 'climb', v_a: a ? a.value : null, d_a: a ? a.date : null, v_b: b ? b.value : null, better, change_pct: a && b ? Math.round((a.value / b.value - 1) * 100) : null };
       }).filter(Boolean);
     },
   });
@@ -514,7 +502,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   dash.calc('eddington', {
     inputs: ['rides_all', 'rides'],
     title: 'Eddington number, all time',
-    description: 'Ride distance per day over every Strava ride except e-bike rides; Eddington E is the largest number with at least E days of E or more (in miles, and separately in km). For each next level, how many more days of that distance it needs. Also the longest run of consecutive riding days in 2026.',
+    description: 'Ride distance per day over every Strava ride except e-bike rides; Eddington E is the largest number with at least E days of E or more (in miles, and separately in km). For each next level, how many more days of that distance it needs. Also the longest run of consecutive riding days this year.',
     fn: (rides_all, rides) => {
       const days = edDays(rides_all);
       const ed = (vals, extra = []) => {
@@ -526,7 +514,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
       const mi = ed(days, [ED_GOAL_MI]), km = ed(days.map((v) => v * KM_MI), [ED_GOAL_KM]);
       const dates = new Set(rides.map((r) => r.date));
       let best = 0, run = 0, bestEnd = null;
-      d3.timeDay.range(new Date(2026, 0, 1), d3.timeDay.offset(d3.timeDay.floor(new Date()), 1)).forEach((d) => {
+      d3.timeDay.range(new Date(YEAR, 0, 1), d3.timeDay.offset(d3.timeDay.floor(new Date()), 1)).forEach((d) => {
         const k = d3.timeFormat('%Y-%m-%d')(d);
         run = dates.has(k) ? run + 1 : 0;
         if (run > best) { best = run; bestEnd = k; }
@@ -538,19 +526,21 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   dash.calc('month_goal', {
     inputs: ['rides'],
     title: 'This month against the monthly share of the goal',
-    description: 'Km ridden this calendar month (miles × 1.609344) against 5,000 ÷ 12 km, and where even pace through the month would put you today.',
+    description: 'This calendar month\'s season measure (km = miles × 1.609344, or climbing m = ft × 0.3048) against the season goal ÷ 12, and where even pace through the month would put you today. With no goal picked, only the month\'s total.',
     fn: (rides) => {
       const now = new Date();
       const m0 = d3.timeFormat('%Y-%m')(now);
-      const km = d3.sum(rides.filter((r) => r.date.slice(0, 7) === m0), (r) => r.miles) * KM_MI;
+      const v = d3.sum(rides.filter((r) => r.date.slice(0, 7) === m0), (r) => goalVal(r));
       const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const target = GOAL_KM / 12;
-      return [{ month: d3.timeFormat('%B')(now), km: Math.round(km), mi: Math.round(km / KM_MI), target_km: Math.round(target), target_mi: Math.round(target / KM_MI), pace_km: Math.round(target * now.getDate() / days), pct: Math.round(km / target * 100) }];
+      const target = GOAL != null ? GOAL / 12 : null;
+      return [{ month: d3.timeFormat('%B')(now), v: Math.round(v), v_i: Math.round(toImp(v)),
+        target: target == null ? null : Math.round(target), target_i: target == null ? null : Math.round(toImp(target)),
+        pace: target == null ? null : Math.round(target * now.getDate() / days), pct: target == null ? null : Math.round(v / target * 100) }];
     },
   });
 
   dash.calc('plan_actual', {
-    inputs: ['plan', 'rides'],
+    inputs: ['plan', 'rides_recent'],
     title: 'This week: planned vs ridden',
     description: 'Each plan day with the miles Strava logged that day (and km, × 1.609344); planned miles are the low and high ends of the target ("12–15"), a single number is both.',
     fn: (plan, rides) => plan.map((p) => {
@@ -576,9 +566,9 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   });
 
   dash.calc('ride_log', {
-    inputs: ['rides'],
+    inputs: ['rides_recent'],
     title: 'Ride log in both units',
-    description: 'Every 2026 activity with distance also in km (miles × 1.609344) and climbing also in meters (ft × 0.3048).',
+    description: 'Every ride since Jan 1 last year with distance also in km (miles × 1.609344) and climbing also in meters (ft × 0.3048).',
     fn: (rides) => rides.map((r) => ({ ...r, miles: Math.round(r.miles * 10) / 10, km: Math.round(r.miles * 16.09344) / 10, elev_ft: Math.round(r.elev_ft), elev_m: Math.round(r.elev_ft * 0.3048),
       mph: r.moving_s > 0 ? Math.round(r.miles / (r.moving_s / 3600) * 10) / 10 : null, kmh: r.moving_s > 0 ? Math.round(r.miles * KM_MI / (r.moving_s / 3600) * 10) / 10 : null })),
   });
@@ -681,7 +671,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   // The stored default ride is a fixed id; once rides load, start on the newest one instead.
   dash.onData(() => {
     if (autoRide) return;
-    const g = dash.data('rides');
+    const g = dash.data('rides_recent');
     if (g.status !== 'ok' || !g.data.length) return;
     autoRide = true;
     const newest = d3.greatest(g.data, (r) => r.date + 'T' + r.id);
@@ -722,6 +712,9 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   const elevFt = (ft) => (isImp() ? ft : ft * M_FT);
   const elevM = (m) => (isImp() ? m / M_FT : m);
   const elevU = () => (isImp() ? 'ft' : 'm');
+  // The season measure (distance in km, or climbing in m) as shown, and its unit.
+  const gShow = (v) => (isImp() ? toImp(v) : v);
+  const gU = () => (CLIMB ? elevU() : distU());
   // Plan targets are text in miles, sometimes a range ("12–15"): convert each number, keep the rest.
   const rangeU = (s) => String(s ?? '').split('–').map((p) => { const n = Number(p); return p.trim() !== '' && Number.isFinite(n) ? String(Math.round(fromMi(n))) : p; }).join('–');
   // Table headers carry both fields (data-mf / data-if); a drawing points each at the unit shown.
@@ -731,6 +724,13 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     document.querySelectorAll('.hub').forEach((h) => h.classList.toggle('imp', imp));
     document.querySelectorAll('[data-units]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.units === 'imperial') === imp)));
   };
+  // Year and season words in the page's fixed text follow the calendar and the season goal.
+  document.querySelectorAll('[data-yr]').forEach((n) => { n.textContent = String(YEAR); });
+  document.querySelectorAll('[data-yr-prev]').forEach((n) => { n.textContent = String(PREV); });
+  document.querySelectorAll('[data-season-kick]').forEach((n) => { n.textContent = YEAR + ' season ' + (CLIMB ? 'climbing' : 'distance'); });
+  document.querySelectorAll('[data-season-title]').forEach((n) => { n.textContent = CLIMB ? 'Climbing' : 'Distance'; });
+  document.querySelectorAll('[data-season-word]').forEach((n) => { n.textContent = CLIMB ? 'climbing' : 'distance'; });
+  if (CLIMB) document.querySelectorAll('[data-gu]').forEach((n) => { n.textContent = n.dataset.gu === 'm' ? 'm' : 'ft'; });
   document.querySelectorAll('[data-units]').forEach((b) => b.addEventListener('click', () => { dash.setParams({ units: b.dataset.units }); showUnits(); }));
   dash.onData(showUnits);
 
@@ -767,22 +767,22 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     if (v < 0) e.classList.add('down');
   };
 
-  const goalText = (e) => { e.textContent = fmt(Math.round(dist(GOAL_KM))); };
+  const goalText = (e) => { e.textContent = GOAL == null ? 'a goal not set yet' : fmt(Math.round(gShow(GOAL))); };
   dash.draw('goal', goalText);
-  dash.draw('km-done', oneU('ytd', 'km', 'miles'));
+  dash.draw('km-done', oneU('ytd', 'done', 'done_i'));
   dash.draw('mi-done', oneU('ytd', 'km', 'miles'));
   dash.draw('ride-count', one('ytd', 'rides'));
-  dash.draw('km-left', oneU('ytd', 'km_left', 'mi_left'));
-  dash.draw('per-week', oneU('ytd', 'km_per_week', 'mi_per_week'));
+  dash.draw('km-left', oneU('ytd', 'left', 'left_i'));
+  dash.draw('per-week', oneU('ytd', 'per_week', 'per_week_i'));
   dash.draw('ft-done', oneU('ytd', 'elev_m', 'elev_ft'));
-  dash.draw('yoy', oneU('yoy', 'diff_km', 'diff_mi', signed));
+  dash.draw('yoy', oneU('yoy', 'diff', 'diff_i', signed));
   dash.draw('hours-done', one('ytd', 'hours'));
-  dash.draw('pace-gap', oneU('ytd', 'pace_gap_km', 'pace_gap_mi', (v) => fmt(Math.abs(v))));
-  dash.draw('pace-gap-b', oneU('ytd', 'pace_gap_km', 'pace_gap_mi', (v) => fmt(Math.abs(v))));
+  dash.draw('pace-gap', oneU('ytd', 'gap', 'gap_i', (v) => fmt(Math.abs(v))));
+  dash.draw('pace-gap-b', oneU('ytd', 'gap', 'gap_i', (v) => fmt(Math.abs(v))));
   // Ahead/behind tag: onData shows one, since a drawing can't unhide what holds it.
   dash.onData(() => {
     const g = dash.data('ytd');
-    const gap = g.status === 'ok' && g.data.length ? g.data[0].pace_gap_km : null;
+    const gap = g.status === 'ok' && g.data.length ? g.data[0].gap : null;
     document.querySelectorAll('[data-pace]').forEach((c) => {
       c.hidden = gap == null || (c.dataset.pace === 'ahead' ? gap < 0 : gap >= 0);
     });
@@ -831,17 +831,17 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   const bullet = (box, full) => {
     const g = dash.data('ytd');
     box.replaceChildren();
-    if (failed(box, 'ytd') || g.status !== 'ok' || !g.data.length) return;
+    if (failed(box, 'ytd') || g.status !== 'ok' || !g.data.length || GOAL == null) return;
     const d = g.data[0];
     const w = box.clientWidth || 300, h = full ? 34 : 8, bh = full ? 12 : 6, by = full ? 4 : 1;
-    const x = d3.scaleLinear([0, GOAL_KM], [0, w]).clamp(true);
-    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Km ridden against the season goal, with the even-pace mark');
+    const x = d3.scaleLinear([0, GOAL], [0, w]).clamp(true);
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', (CLIMB ? 'Climbing' : 'Distance') + ' against the season goal, with the even-pace mark');
     svg.append('rect').attr('x', 0).attr('y', by).attr('width', w).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--cds-chart-grid'));
-    svg.append('rect').attr('x', 0).attr('y', by).attr('width', x(d.km)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--acc'));
+    svg.append('rect').attr('x', 0).attr('y', by).attr('width', x(d.done)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--acc'));
     if (!full) return;
-    const px = x(d.pace_km);
+    const px = x(d.pace);
     svg.append('line').attr('x1', px).attr('x2', px).attr('y1', by - 3).attr('y2', by + bh + 3).attr('stroke', css('--color-fg')).attr('stroke-width', 2);
-    const t = svg.append('text').attr('y', h - 2).attr('fill', css('--color-fg-muted')).style('font-size', '11px').text('Even pace ' + fmt(Math.round(dist(d.pace_km))) + ' ' + distU());
+    const t = svg.append('text').attr('y', h - 2).attr('fill', css('--color-fg-muted')).style('font-size', '11px').text('Even pace ' + fmt(Math.round(gShow(d.pace))) + ' ' + gU());
     const tw = t.node().getComputedTextLength();
     t.attr('x', Math.min(Math.max(0, px - tw / 2), w - tw));
   };
@@ -960,7 +960,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   // Today's recap: once a ride is logged on a plan day, compare it with what was planned.
   const todayStr = () => d3.timeFormat('%Y-%m-%d')(new Date());
   const recapDay = () => {
-    const rows = planRows(), g = dash.data('rides');
+    const rows = planRows(), g = dash.data('rides_recent');
     if (!rows || g.status !== 'ok') return null;
     const today = todayStr();
     const plan = rows.find((p) => p.date === today);
@@ -1393,6 +1393,8 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     try { localStorage.setItem('hub.distView', distView); } catch {}
     dash.draw('cum-chart');
   }));
+  // Pin a date onto this year's axis (Feb 29 becomes Mar 1 in other years).
+  const inYear = (date) => new Date(YEAR, +date.slice(5, 7) - 1, +date.slice(8, 10));
   const YEAR_COLORS = ['var(--band-4)', 'var(--band-3)', 'var(--band-2)', 'var(--band-1)', '#e6e1ff', '#4fd69c', '#d9a24a', '#a9a6cc'];
   const allYearsChart = (box) => {
     const g = dash.data('cumulative_all');
@@ -1400,27 +1402,26 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     if (g.status !== 'ok') { box.append(el('p', 'note', 'Loading every year from Strava…')); return; }
     const years = g.data.filter((d) => d.pts.length);
     if (!years.length) return;
-    const w = box.clientWidth || 600, h = 260, m = { t: 12, r: 64, b: 24, l: 40 }, U = distU();
-    const cur = new Date().getFullYear();
-    const x = d3.scaleTime([new Date(2026, 0, 1), new Date(2026, 11, 31)], [m.l, w - m.r]);
-    const y = d3.scaleLinear([0, d3.max(years, (d) => dist(d.km)) || 1], [h - m.b, m.t]).nice();
-    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Running total of distance for every year');
+    const w = box.clientWidth || 600, h = 260, m = { t: 12, r: 64, b: 24, l: 40 }, U = gU();
+    const cur = YEAR;
+    const x = d3.scaleTime([new Date(YEAR, 0, 1), new Date(YEAR, 11, 31)], [m.l, w - m.r]);
+    const y = d3.scaleLinear([0, d3.max(years, (d) => gShow(d.v)) || 1], [h - m.b, m.t]).nice();
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Running total of ' + (CLIMB ? 'climbing' : 'distance') + ' for every year');
     svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y).attr('y2', y).attr('stroke', css('--cds-chart-grid'));
     svg.append('g').attr('transform', `translate(${m.l - 6},0)`).call(d3.axisLeft(y).ticks(4).tickSize(0).tickFormat(d3.format('~s'))).call((a) => axisStyle(a, false));
     svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(w < 500 ? 4 : 6).tickSize(0).tickPadding(8).tickFormat(d3.timeFormat('%b'))).call((a) => axisStyle(a, true));
-    const inYear = (date) => new Date(2026, +date.slice(5, 7) - 1, +date.slice(8, 10));
     const color = (d, i) => (d.year === cur ? 'var(--year-now)' : YEAR_COLORS[(years.length - 1 - i) % YEAR_COLORS.length]);
     years.forEach((d, i) => {
-      const pts = d.pts.map((p) => ({ date: inYear(p.date), v: dist(p.km_total) }));
+      const pts = d.pts.map((p) => ({ date: inYear(p.date), v: gShow(p.v_total) }));
       svg.append('path').datum(pts).attr('fill', 'none').attr('stroke', color(d, i)).attr('stroke-width', d.year === cur ? 3 : 1.6)
         .attr('stroke-opacity', d.year === cur ? 1 : 0.85).attr('stroke-linejoin', 'round').attr('d', d3.line().x((p) => x(p.date)).y((p) => y(p.v)));
     });
     // Year labels at the right edge, nudged apart so they don't overlap.
-    const ends = years.map((d, i) => ({ d, i, y: y(dist(d.km)) })).sort((a, b) => a.y - b.y);
+    const ends = years.map((d, i) => ({ d, i, y: y(gShow(d.v)) })).sort((a, b) => a.y - b.y);
     ends.forEach((e, k) => { if (k && e.y - ends[k - 1].y < 12) e.y = ends[k - 1].y + 12; });
     ends.forEach((e) => svg.append('text').attr('x', w - m.r + 6).attr('y', e.y + 4).attr('fill', color(e.d, e.i)).style('font-size', '11px').style('font-family', MONO).style('font-weight', e.d.year === cur ? 700 : 400).text(e.d.year));
     const key = el('div', 'legend year-key');
-    [...years].reverse().forEach((d) => { const i = years.indexOf(d); const sp = el('span'); const sw = el('i'); sw.style.background = color(d, i); sp.append(sw, el('b', null, String(d.year)), document.createTextNode(' ' + fmt(Math.round(dist(d.km))) + ' ' + U)); key.append(sp); });
+    [...years].reverse().forEach((d) => { const i = years.indexOf(d); const sp = el('span'); const sw = el('i'); sw.style.background = color(d, i); sp.append(sw, el('b', null, String(d.year)), document.createTextNode(' ' + fmt(Math.round(gShow(d.v))) + ' ' + U)); key.append(sp); });
     box.append(key);
   };
   dash.draw('cum-chart', (box) => {
@@ -1429,41 +1430,43 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     box.replaceChildren();
     if (distView === 'all') { allYearsChart(box); return; }
     const g = dash.data('cumulative');
-    if (failed(box, 'cumulative') || g.status !== 'ok' || !g.data.length) return;
+    if (failed(box, 'cumulative') || g.status !== 'ok') return;
     const w = box.clientWidth || 600, h = 260, m = { t: 22, r: 64, b: 24, l: 40 };
-    const GOAL = dist(GOAL_KM), U = distU();
-    const pts = g.data.map((d) => ({ date: asDate(d.date), km: Math.round(dist(d.km_total)) }));
-    const x = d3.scaleTime([new Date(2026, 0, 1), new Date(2026, 11, 31)], [m.l, w - m.r]);
-    const p25 = dash.data('cumulative_2025');
-    const y = d3.scaleLinear([0, Math.max(GOAL, d3.max(pts, (d) => d.km), p25.status === 'ok' ? d3.max(p25.data, (d) => dist(d.km_total)) || 0 : 0)], [h - m.b, m.t]).nice();
-    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Running total of distance in 2026 against even pace to the goal');
+    const G = GOAL == null ? null : gShow(GOAL), U = gU();
+    // Until the first ride of the year, the line starts at zero on Jan 1.
+    const pts = (g.data.length ? g.data : [{ date: YEAR + '-01-01', v_total: 0 }]).map((d) => ({ date: asDate(d.date), km: Math.round(gShow(d.v_total)) }));
+    const x = d3.scaleTime([new Date(YEAR, 0, 1), new Date(YEAR, 11, 31)], [m.l, w - m.r]);
+    const prev = dash.data('cumulative_prev');
+    const y = d3.scaleLinear([0, Math.max(G || 0, d3.max(pts, (d) => d.km) || 1, prev.status === 'ok' ? d3.max(prev.data, (d) => gShow(d.v_total)) || 0 : 0)], [h - m.b, m.t]).nice();
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Running total of ' + (CLIMB ? 'climbing' : 'distance') + ' in ' + YEAR + (G ? ' against even pace to the goal' : ''));
     svg.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1', m.l).attr('x2', w - m.r).attr('y1', y).attr('y2', y).attr('stroke', css('--cds-chart-grid'));
     svg.append('g').attr('transform', `translate(${m.l - 6},0)`).call(d3.axisLeft(y).ticks(4).tickSize(0).tickFormat(d3.format('~s'))).call((a) => axisStyle(a, false));
     svg.append('g').attr('transform', `translate(0,${h - m.b})`).call(d3.axisBottom(x).ticks(w < 500 ? 4 : 6).tickSize(0).tickPadding(8).tickFormat(d3.timeFormat('%b'))).call((a) => axisStyle(a, true));
     // Each month is a band shaded by its distance, with the month's total along the top.
     const mon = dash.data('monthly');
     if (mon.status === 'ok') {
-      const top = d3.max(mon.data, (d) => d.km) || 1;
+      const top = d3.max(mon.data, (d) => d.v) || 1;
       const mg = svg.insert('g', ':first-child');
       mon.data.forEach((d, i) => {
-        const a = new Date(2026, i, 1), b2 = new Date(2026, i + 1, 1);
+        const a = new Date(YEAR, i, 1), b2 = new Date(YEAR, i + 1, 1);
         if (a > new Date()) return;
         mg.append('rect').attr('x', x(a) + 1).attr('width', Math.max(0, x(b2) - x(a) - 2)).attr('y', m.t).attr('height', h - m.b - m.t)
-          .attr('fill', 'var(--month-shade)').attr('fill-opacity', 0.05 + 0.25 * d.km / top);
+          .attr('fill', 'var(--month-shade)').attr('fill-opacity', 0.05 + 0.25 * d.v / top);
         if (x(b2) - x(a) >= 14) mg.append('text').attr('x', (x(a) + x(b2)) / 2).attr('y', m.t - 6).attr('text-anchor', 'middle')
-          .attr('fill', css('--color-fg-muted')).style('font-size', x(b2) - x(a) < 24 ? '8.5px' : '10px').style('font-family', MONO).text(fmt(Math.round(dist(d.km))));
+          .attr('fill', css('--color-fg-muted')).style('font-size', x(b2) - x(a) < 24 ? '8.5px' : '10px').style('font-family', MONO).text(fmt(Math.round(gShow(d.v))));
       });
     }
-    svg.append('line').attr('x1', x(new Date(2026, 0, 1))).attr('y1', y(0)).attr('x2', x(new Date(2026, 11, 31))).attr('y2', y(GOAL))
-      .attr('stroke', css('--cds-chart-reference')).attr('stroke-dasharray', '4 4');
-    svg.append('text').attr('x', w - m.r + 6).attr('y', y(GOAL) + 4).attr('fill', css('--color-fg-muted')).style('font-size', '11px').style('font-family', MONO).text(fmt(Math.round(GOAL)));
-    const prev = dash.data('cumulative_2025');
+    if (G) {
+      svg.append('line').attr('x1', x(new Date(YEAR, 0, 1))).attr('y1', y(0)).attr('x2', x(new Date(YEAR, 11, 31))).attr('y2', y(G))
+        .attr('stroke', css('--cds-chart-reference')).attr('stroke-dasharray', '4 4');
+      svg.append('text').attr('x', w - m.r + 6).attr('y', y(G) + 4).attr('fill', css('--color-fg-muted')).style('font-size', '11px').style('font-family', MONO).text(fmt(Math.round(G)));
+    }
     if (prev.status === 'ok' && prev.data.length) {
-      const pp = prev.data.map((d) => ({ date: asDate(d.date), km: Math.round(dist(d.km_total)) }));
+      const pp = prev.data.map((d) => ({ date: asDate(d.date), km: Math.round(gShow(d.v_total)) }));
       svg.append('path').datum(pp).attr('fill', 'none').attr('stroke', css('--cds-chart-muted')).attr('stroke-width', 1.5).attr('stroke-linejoin', 'round')
         .attr('d', d3.line().x((d) => x(d.date)).y((d) => y(d.km)));
       const pl = pp[pp.length - 1];
-      svg.append('text').attr('x', x(pl.date)).attr('y', y(pl.km) + 16).attr('text-anchor', 'end').attr('fill', css('--color-fg-muted')).style('font-size', '11px').style('font-family', MONO).text('2025 ' + fmt(pl.km));
+      svg.append('text').attr('x', x(pl.date)).attr('y', y(pl.km) + 16).attr('text-anchor', 'end').attr('fill', css('--color-fg-muted')).style('font-size', '11px').style('font-family', MONO).text(PREV + ' ' + fmt(pl.km));
     }
     const grad = svg.append('defs').append('linearGradient').attr('id', 'cum-g').attr('x1', 0).attr('x2', 0).attr('y1', 0).attr('y2', 1);
     [[0, .26], [.25, .16], [.5, .08], [.75, .03], [1, 0]].forEach(([o, a]) => grad.append('stop').attr('offset', o).attr('stop-opacity', a).style('stop-color', dash.colors[0]));
@@ -1473,7 +1476,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     const last = pts[pts.length - 1];
     svg.append('circle').attr('cx', x(last.date)).attr('cy', y(last.km)).attr('r', 4).attr('fill', dash.colors[0]);
     const lbl = svg.append('text').attr('x', x(last.date) + 8).attr('y', y(last.km) + 4).attr('fill', css('--color-fg')).style('font-size', '12px').style('font-family', MONO).text(fmt(last.km) + ' ' + U);
-    if (Math.abs(y(last.km) - y(GOAL)) < 14) lbl.attr('y', y(last.km) + 18);
+    if (G && Math.abs(y(last.km) - y(G)) < 14) lbl.attr('y', y(last.km) + 18);
     const tip = el('div', 'tip'); tip.hidden = true; box.append(tip);
     const dot = svg.append('circle').attr('r', 4).attr('fill', dash.colors[0]).attr('visibility', 'hidden');
     const rule = svg.append('line').attr('y1', m.t).attr('y2', h - m.b).attr('stroke', css('--cds-chart-axis')).attr('visibility', 'hidden');
@@ -1586,43 +1589,51 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
 
   // Month goal
   dash.draw('mg-month', one('month_goal', 'month', String));
-  dash.draw('mg-done', oneU('month_goal', 'km', 'mi'));
-  dash.draw('mg-target', oneU('month_goal', 'target_km', 'target_mi'));
+  dash.draw('mg-done', oneU('month_goal', 'v', 'v_i'));
+  dash.draw('mg-target', oneU('month_goal', 'target', 'target_i'));
   dash.draw('mg-pct', (e) => {
     one('month_goal', 'pct', (v) => v + '%')(e);
     const g = dash.data('month_goal');
     const r = g.status === 'ok' && g.data.length ? g.data[0] : null;
-    e.classList.toggle('up', !!r && r.km >= r.pace_km);
-    e.classList.toggle('down', !!r && r.km < r.pace_km);
+    e.classList.toggle('up', !!r && r.pace != null && r.v >= r.pace);
+    e.classList.toggle('down', !!r && r.pace != null && r.v < r.pace);
   });
+  // With no season goal picked there is no monthly share to show.
+  dash.onData(() => document.querySelectorAll('.mgoal').forEach((c) => { c.hidden = GOAL == null; }));
   dash.draw('mg-bar', (box) => {
     const g = dash.data('month_goal');
     box.replaceChildren();
-    if (failed(box, 'month_goal') || g.status !== 'ok' || !g.data.length) return;
+    if (failed(box, 'month_goal') || g.status !== 'ok' || !g.data.length || g.data[0].target == null) return;
     const d = g.data[0];
     const w = box.clientWidth || 300, h = 30, bh = 10, by = 4;
-    const x = d3.scaleLinear([0, Math.max(d.target_km, d.km)], [0, w]);
+    const x = d3.scaleLinear([0, Math.max(d.target, d.v)], [0, w]);
     const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'This month against the monthly share of the goal');
-    svg.append('rect').attr('y', by).attr('width', x(d.target_km)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--cds-chart-grid'));
-    svg.append('rect').attr('y', by).attr('width', x(d.km)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--acc'));
-    const px = x(d.pace_km);
+    svg.append('rect').attr('y', by).attr('width', x(d.target)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--cds-chart-grid'));
+    svg.append('rect').attr('y', by).attr('width', x(d.v)).attr('height', bh).attr('rx', bh / 2).attr('fill', css('--acc'));
+    const px = x(d.pace);
     svg.append('line').attr('x1', px).attr('x2', px).attr('y1', by - 3).attr('y2', by + bh + 3).attr('stroke', css('--color-fg')).attr('stroke-width', 2);
-    const t = svg.append('text').attr('y', h - 1).attr('fill', css('--color-fg-muted')).style('font-size', '11px').text('Even pace today ' + fmt(Math.round(dist(d.pace_km))) + ' ' + distU());
+    const t = svg.append('text').attr('y', h - 1).attr('fill', css('--color-fg-muted')).style('font-size', '11px').text('Even pace today ' + fmt(Math.round(gShow(d.pace))) + ' ' + gU());
     const tw = t.node().getComputedTextLength();
     t.attr('x', Math.min(Math.max(0, px - tw / 2), w - tw));
   });
 
-  // 2026 bests vs 2025
+  // Best efforts: the latest year in the file against the year before
   const bestFmt = (kind, v) => (v == null ? '—' : kind === 'time' ? (v >= 3600 ? Math.floor(v / 3600) + ':' + String(Math.floor(v % 3600 / 60)).padStart(2, '0') + ':' + String(Math.round(v % 60)).padStart(2, '0') : mmss(v))
     : kind === 'distance' ? f1(dist(v / 1000)) + ' ' + distU() : fmt(Math.round(elevM(v))) + ' ' + elevU());
+  dash.onData(() => {
+    const g = dash.data('bests_cmp');
+    const r = g.status === 'ok' && g.data.length ? g.data[0] : null;
+    if (!r) return;
+    document.querySelectorAll('[data-best-yr]').forEach((n) => { n.textContent = String(n.dataset.bestYr === 'a' ? r.year_a : r.year_b); });
+  });
   dash.draw('bests-rows', rowsDraw('bests_cmp', {
     key: 'order',
     list: (d) => d,
     cols: () => [
       { f: 'effort', cls: 'strong' },
-      { f: 'v2026', cls: 'num', node: (v, r) => el('span', r.better ? 'good' : '', bestFmt(r.kind, v)) },
-      { f: 'd2026', cls: 'wide-only muted', fmt: (v) => (v ? d3.timeFormat('%b %-d')(asDate(v)) : '') },
-      { f: 'v2025', cls: 'num muted', fmt: (v, r) => bestFmt(r.kind, v) },
+      { f: 'v_a', cls: 'num', node: (v, r) => el('span', r.better ? 'good' : '', bestFmt(r.kind, v)) },
+      { f: 'd_a', cls: 'wide-only muted', fmt: (v) => (v ? d3.timeFormat('%b %-d')(asDate(v)) : '') },
+      { f: 'v_b', cls: 'num muted', fmt: (v, r) => bestFmt(r.kind, v) },
       { f: 'change_pct', cls: 'num', node: (v, r) => el('span', 'delta' + (r.better === true ? ' up' : r.better === false ? ' down' : ''), v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%') },
     ],
   }));
@@ -1849,12 +1860,12 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     if (failed(box, 'days') || g.status !== 'ok') return;
     const by = new Map(g.data.map((d) => [d.date, d]));
     const f = d3.timeFormat('%Y-%m-%d');
-    const start = d3.timeMonday.floor(new Date(2026, 0, 1));
-    const days = d3.timeDay.range(new Date(2026, 0, 1), new Date(2027, 0, 1));
+    const start = d3.timeMonday.floor(new Date(YEAR, 0, 1));
+    const days = d3.timeDay.range(new Date(YEAR, 0, 1), new Date(YEAR + 1, 0, 1));
     const cell = 12, gap = 3, step = cell + gap, l = 30, t = 18;
-    const cols = d3.timeMonday.count(start, new Date(2026, 11, 31)) + 1;
+    const cols = d3.timeMonday.count(start, new Date(YEAR, 11, 31)) + 1;
     const w = l + cols * step, h = t + 7 * step + 4;
-    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Calendar of 2026 ride days, shaded by km');
+    const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', '100%').attr('role', 'img').attr('aria-label', 'Calendar of ' + YEAR + ' ride days, shaded by km');
     const today = f(new Date());
     // Each day takes a colour from the palette by distance (bands in miles); 55+ is an Eddington day.
     const BANDS = [[0, 'var(--band-1)', 'Spin'], [15, 'var(--band-2)', 'Ride'], [30, 'var(--band-3)', 'Long'], [45, 'var(--band-4)', 'Big'], [ED_GOAL_MI, 'var(--band-5)', 'Eddington'], [100, 'var(--band-6)', 'Century']];
@@ -1873,7 +1884,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
         tipShow(box, tip, px, py, [el('div', 'k', d3.timeFormat('%a %b %-d')(d)), el('div', null, v ? f1(dist(v.km)) + ' ' + distU() + ' · ' + v.rides + (v.rides === 1 ? ' ride' : ' rides') : 'No ride')]);
       })
       .on('pointerleave', () => { tip.hidden = true; });
-    const months = d3.timeMonth.range(new Date(2026, 0, 1), new Date(2027, 0, 1));
+    const months = d3.timeMonth.range(new Date(YEAR, 0, 1), new Date(YEAR + 1, 0, 1));
     svg.append('g').selectAll('text').data(months).join('text')
       .attr('x', (d) => l + d3.timeMonday.count(start, d3.timeMonday.ceil(d)) * step).attr('y', 11)
       .attr('fill', css('--color-fg-muted')).style('font-size', '10px').text(d3.timeFormat('%b'));
@@ -1975,13 +1986,14 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     const mon = d3.timeMonday.floor(new Date()), sun = d3.timeDay.offset(mon, 6), f = d3.timeFormat('%a %b %-d');
     e.textContent = f(mon) + ' – ' + f(sun);
   });
-  dash.draw('km-over', oneU('ytd', 'km_over', 'mi_over'));
+  dash.draw('km-over', oneU('ytd', 'over', 'over_i'));
   dash.draw('weeks-left', one('ytd', 'weeks_left', (v) => String(Math.ceil(v))));
   // Once the season goal is reached, "to go" and "per week" give way to "past goal".
   dash.onData(() => {
     const g = dash.data('ytd');
-    const done = g.status === 'ok' && g.data.length && g.data[0].km_left === 0;
-    document.querySelectorAll('[data-goal]').forEach((c) => { c.hidden = c.dataset.goal === 'done' ? !done : !!done; });
+    // With no goal picked yet, only the "unset" cells show.
+    const st = GOAL == null ? 'unset' : g.status === 'ok' && g.data.length && g.data[0].left === 0 ? 'done' : 'open';
+    document.querySelectorAll('[data-goal]').forEach((c) => { c.hidden = !c.dataset.goal.split(' ').includes(st); });
   });
 
   // Progress rings: season goal, this week against the plan, days toward Eddington 55.
@@ -2016,19 +2028,25 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   dash.draw('ring-main', (box) => {
     const g = dash.data('ytd');
     const yr = g.status === 'ok' && g.data.length ? g.data[0] : null;
-    box.replaceChildren(ring(yr ? yr.pct_goal / 100 : null, 'var(--copper)', yr ? yr.pct_goal + '%' : '—', 'of ' + (isImp() ? '3,107 mi' : '5,000 km'), 'Season goal'));
+    if (GOAL == null) {
+      // No number picked yet: the ring shows the season total and stays empty.
+      box.replaceChildren(ring(null, 'var(--copper)', yr ? fmt(isImp() ? yr.done_i : yr.done) : '—', gU() + ', goal not set', 'Season goal'));
+      return;
+    }
+    box.replaceChildren(ring(yr ? yr.pct_goal / 100 : null, 'var(--copper)', yr ? yr.pct_goal + '%' : '—', 'of ' + fmt(Math.round(gShow(GOAL))) + ' ' + gU(), 'Season goal'));
   });
   dash.draw('rings', (box) => {
     const row = (id) => { const g = dash.data(id); return g.status === 'ok' && g.data.length ? g.data[0] : null; };
-    const yr = row('ytd'), wk = row('plan_week'), ed = row('eddington'), mo = row('month_goal');
+    const yr = row('ytd'), wk = row('plan_week'), wc = row('week'), ed = row('eddington'), mo = row('month_goal');
     const cl = (() => { const g = dash.data('climbs'); return g.status === 'ok' ? g.data.find((d) => d && /single/.test(d.what)) : null; })();
     const goal = ed && (ed.ladder_mi || []).find((l) => l.level === ED_GOAL_MI);
-    const wDone = wk ? (isImp() ? wk.ridden_mi : wk.ridden_km) : 0;
-    const need = yr ? dist(yr.km_per_week) : 0;
+    // Week: the season measure so far (distance, or climbing in a climbing year) against what the goal
+    // needs per week (what is left of the goal spread over the weeks to Dec 31).
+    const wDone = CLIMB ? (wc ? (isImp() ? wc.elev_ft : wc.elev_m) : null) : (wk ? (isImp() ? wk.ridden_mi : wk.ridden_km) : null);
+    const need = yr && yr.per_week != null ? gShow(yr.per_week) : null;
     box.replaceChildren(
-      ring(mo ? mo.pct / 100 : null, 'var(--amethyst)', mo ? fmt(isImp() ? mo.mi : mo.km) : '—', mo ? 'of ' + fmt(isImp() ? mo.target_mi : mo.target_km) + ' ' + distU() : '', mo ? mo.month : 'This month'),
-      // Week: miles so far against what the season goal needs per week (what is left of the goal spread over the weeks to Dec 31).
-      ring(wk && need ? wDone / need : null, 'var(--stone-hi)', wk ? fmt(Math.round(wDone)) : '—', 'of ' + fmt(Math.round(need)) + ' ' + distU() + ' needed', 'Week'),
+      ring(mo && mo.pct != null ? mo.pct / 100 : null, 'var(--amethyst)', mo ? fmt(isImp() ? mo.v_i : mo.v) : '—', mo ? (mo.target != null ? 'of ' + fmt(isImp() ? mo.target_i : mo.target) + ' ' : '') + gU() : '', mo ? mo.month : 'This month'),
+      ring(wDone != null && need ? wDone / need : null, 'var(--stone-hi)', wDone != null ? fmt(Math.round(wDone)) : '—', need != null ? 'of ' + fmt(Math.round(need)) + ' ' + gU() + ' needed' : gU() + ' this week', 'Week'),
       // In km the Eddington ring shows the km number against 89 km (55 mi), and the big-day ring counts 100 km days.
       isImp()
         ? ring(ed ? ed.e_mi / ED_GOAL_MI : null, 'var(--sky)', ed ? String(ed.e_mi) : '—', 'of ' + ED_GOAL_MI + ' mi', 'Eddington')
@@ -2154,9 +2172,9 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
   const isoD = d3.timeFormat('%Y-%m-%d');
   const nums = window.planner.miles;
   dash.draw('lastweek', (box) => {
-    const pg = dash.data('plan_prev'), rg = dash.data('rides'), zg = dash.data('zone_time');
+    const pg = dash.data('plan_prev'), rg = dash.data('rides_recent'), zg = dash.data('zone_time');
     box.replaceChildren();
-    if (failed(box, 'rides')) return;
+    if (failed(box, 'rides_recent')) return;
     if (rg.status !== 'ok') { box.append(el('p', 'note', 'Loading…')); return; }
     const mon = d3.timeDay.offset(d3.timeMonday.floor(new Date()), -7), sun = d3.timeDay.offset(mon, 6);
     const a = isoD(mon), b = isoD(sun);
@@ -2350,15 +2368,19 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     box.append(ul);
   });
 
-  // ---- 2026 in review (so far until Dec 31) ---------------------------------
+  // ---- The year in review: this year so far, and through January last year's full review ----
+  const reviewYear = () => (new Date().getMonth() === 0 ? PREV : YEAR);
   dash.draw('year-review', (box) => {
-    const rg = dash.data('rides'), ag = dash.data('rides_all'), eg = dash.data('eddington'), lg = dash.data('legends');
+    const RY = reviewYear(), src = RY === YEAR ? 'rides' : 'rides_prev', rs = seasonOf(RY);
+    const rg = dash.data(src), ag = dash.data('rides_all'), eg = dash.data('eddington'), lg = dash.data('legends');
     box.replaceChildren();
-    if (failed(box, 'rides')) return;
+    if (failed(box, src)) return;
     if (rg.status !== 'ok') { box.append(el('p', 'note', 'Loading…')); return; }
-    const done = new Date() >= new Date(2026, 11, 31);
+    const done = RY < YEAR || new Date() >= new Date(YEAR, 11, 31);
     const card = box.closest('.card'), h = card && card.querySelector('h2');
-    if (h) h.textContent = done ? '2026 in review' : '2026 so far';
+    if (h) h.textContent = done ? RY + ' in review' : RY + ' so far';
+    const sub = card && card.querySelector('.card-h .note');
+    if (sub) sub.textContent = RY === YEAR ? 'Every ride this year' : 'Every ride last year';
     const rides = rg.data;
     const mi = d3.sum(rides, (r) => r.miles), km = mi * KM_MI;
     const days = d3.rollups(rides, (v) => d3.sum(v, (r) => r.miles), (r) => r.date);
@@ -2369,16 +2391,21 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     const big = days.filter((d) => d[1] >= ED_GOAL_MI).length;
     let e0 = null;
     if (ag.status === 'ok') {
-      e0 = eddington(edDays(ag.data.filter((r) => r.date < '2026-01-01')));
+      e0 = eddington(edDays(ag.data.filter((r) => r.date < RY + '-01-01')));
     }
-    const e1 = eg.status === 'ok' && eg.data.length ? eg.data[0].e_mi : null;
+    // Eddington at the end of the review year (all time up to then).
+    const e1 = RY === YEAR ? (eg.status === 'ok' && eg.data.length ? eg.data[0].e_mi : null)
+      : ag.status === 'ok' ? eddington(edDays(ag.data.filter((r) => r.date < (RY + 1) + '-01-01'))) : null;
     const ll = lg.status === 'ok' ? lg.data.filter((l) => l.title === 'Local Legend').length : null;
-    const prev = ag.status === 'ok' ? d3.sum(ag.data.filter((r) => r.date.slice(0, 4) === '2025'), (r) => r.miles) : null;
+    const prev = ag.status === 'ok' ? d3.sum(ag.data.filter((r) => r.date.slice(0, 4) === String(RY - 1)), (r) => r.miles) : null;
     const hero = el('div', 'yr-hero');
     const big1 = el('b', null, fmt(Math.round(isImp() ? mi : km)));
     big1.append(el('small', null, ' ' + distU()));
-    hero.append(el('span', null, Math.round(km / GOAL_KM * 100) + '% of the 5,000 km goal'), big1);
-    if (prev) hero.append(el('span', 'yr-vs', (mi >= prev ? '+' : '−') + fmt(Math.abs(Math.round(fromMi(mi - prev)))) + ' ' + distU() + ' vs all of 2025'));
+    const goalLine = rs.target == null ? (rs.metric === 'climb' ? fmt(Math.round(elevFt(d3.sum(rides, (r) => r.elev_ft)))) + ' ' + elevU() + ' climbed' : 'Distance this year')
+      : rs.metric === 'climb' ? Math.floor(d3.sum(rides, (r) => r.elev_ft) * M_FT / rs.target * 100) + '% of the ' + fmt(Math.round(elevM(rs.target))) + ' ' + elevU() + ' climbing goal'
+      : Math.floor(km / rs.target * 100) + '% of the ' + fmt(Math.round(dist(rs.target))) + ' ' + distU() + ' goal';
+    hero.append(el('span', null, goalLine), big1);
+    if (prev) hero.append(el('span', 'yr-vs', (mi >= prev ? '+' : '−') + fmt(Math.abs(Math.round(fromMi(mi - prev)))) + ' ' + distU() + ' vs all of ' + (RY - 1)));
     box.append(hero);
     const grid = el('div', 'yr-grid');
     const cell = (k, v, sub) => { const d = el('div'); d.append(el('span', null, k), el('b', null, v)); if (sub) d.append(el('small', null, sub)); grid.append(d); };
@@ -2390,38 +2417,42 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
     if (bestM) cell('Best month', d3.timeFormat('%B')(asDate(bestM[0] + '-01')), fmt(Math.round(fromMi(bestM[1]))) + ' ' + distU());
     if (isImp()) cell('55+ mi days', fmt(big), 'toward Eddington 55');
     else cell('100+ km days', fmt(days.filter((d) => d[1] * KM_MI >= 100).length));
-    if (e1 != null) cell('Eddington (mi)', String(e1), e0 != null ? (e1 - e0 >= 0 ? '+' : '') + (e1 - e0) + ' this year, from ' + e0 : null);
-    // 2026-only Eddington: rides on the same day are added together; e-bike rides don't count.
+    if (e1 != null) cell('Eddington (mi)', String(e1), e0 != null ? (e1 - e0 >= 0 ? '+' : '') + (e1 - e0) + ' in ' + RY + ', from ' + e0 : null);
+    // That year's own Eddington: rides on the same day are added together; e-bike rides don't count.
     const yrDays = edDays(rg.data).map((v) => (isImp() ? v : v * KM_MI));
     const ey = eddington(yrDays);
     const eyNeed = ey + 1 - yrDays.filter((v) => v >= ey + 1).length;
-    cell('2026 Eddington (' + distU() + ')', String(ey), eyNeed + ' more ' + (eyNeed === 1 ? 'day' : 'days') + ' of ' + (ey + 1) + '+ ' + distU() + ' for ' + (ey + 1));
+    cell(RY + ' Eddington (' + distU() + ')', String(ey), eyNeed + ' more ' + (eyNeed === 1 ? 'day' : 'days') + ' of ' + (ey + 1) + '+ ' + distU() + ' for ' + (ey + 1));
     if (ll != null) cell('Local Legends', String(ll), 'as of the last update');
-    if (eg.status === 'ok' && eg.data.length) cell('Longest streak', eg.data[0].longest_run + ' ' + (eg.data[0].longest_run === 1 ? 'day' : 'days'));
+    // Longest run of consecutive riding days in the review year.
+    const rd = new Set(rides.map((r) => r.date));
+    let run = 0, best = 0;
+    d3.timeDay.range(new Date(RY, 0, 1), d3.timeDay.offset(d3.timeDay.floor(new Date(Math.min(Date.now(), new Date(RY, 11, 31)))), 1)).forEach((d) => { run = rd.has(isoD(d)) ? run + 1 : 0; best = Math.max(best, run); });
+    if (rides.length) cell('Longest streak', best + ' ' + (best === 1 ? 'day' : 'days'));
     box.append(grid);
-    // From Dec 31 (or with ?story in the address to preview), the year plays as a story you scroll through.
+    // From Dec 31 through January (or with ?story in the address to preview), the year plays as a story you scroll through.
     if (done || /[?&]story\b/.test(location.search)) {
-      const play = el('button', 'yr-play', 'Play the 2026 story');
+      const play = el('button', 'yr-play', 'Play the ' + RY + ' story');
       play.type = 'button';
-      play.addEventListener('click', () => openStory(hero, grid));
+      play.addEventListener('click', () => openStory(hero, grid, RY));
       box.append(play);
     }
   });
 
-  // The 2026 story: one chapter per screen, each rising in once as you scroll to it.
-  const openStory = (hero, grid) => {
+  // The year's story: one chapter per screen, each rising in once as you scroll to it.
+  const openStory = (hero, grid, RY) => {
     const root = document.querySelector('.main') || document.body;
     const dlg = el('dialog', 'story');
-    dlg.setAttribute('aria-label', 'Your 2026 story');
+    dlg.setAttribute('aria-label', 'Your ' + RY + ' story');
     const bar = el('i', 'story-bar');
     const x = el('button', 'story-x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
     const sc = el('div', 'story-sc');
     const ch = (k, big, sub, tone) => { const c = el('section', 'story-ch' + (tone ? ' ' + tone : '')); c.append(el('span', 'story-k', k), el('b', 'story-v', big)); if (sub) c.append(el('p', 'story-s', sub)); sc.append(c); };
-    ch('Your 2026 on the bike', '2026', 'Scroll to play it back', 'intro');
+    ch('Your ' + RY + ' on the bike', String(RY), 'Scroll to play it back', 'intro');
     ch('Ridden this year', hero.querySelector('b').textContent, [...hero.querySelectorAll('span')].map((n) => n.textContent).join(' · '), 'copper');
     const tones = ['stone', 'sky', 'amethyst', 'orange', 'cerise', 'copper'];
     [...grid.children].forEach((d, i) => ch(d.querySelector('span').textContent, d.querySelector('b').textContent, (d.querySelector('small') || {}).textContent || '', tones[i % tones.length]));
-    ch('Next up', 'France, July 2027', 'Col du Grand Colombier and Col du Tourmalet. The build starts now.', 'outro');
+    if (RY < TRIP.getFullYear()) ch('Next up', 'France, July ' + TRIP.getFullYear(), 'Col du Grand Colombier and Col du Tourmalet. The build starts now.', 'outro');
     dlg.append(bar, x, sc);
     root.append(dlg);
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { root: sc, threshold: 0.45 });
@@ -2454,7 +2485,7 @@ const eddington = (vals) => { const s = [...vals].sort((a, b) => b - a); let e =
       }, btn);
       return;
     }
-    const g = dash.data('rides');
+    const g = dash.data('rides_recent');
     if (g.status !== 'ok') return;
     const mon = asDate(window.planner.monday(new Date()));
     const days = d3.range(7).map((i) => isoD(d3.timeDay.offset(mon, i)));

@@ -1,0 +1,138 @@
+{
+ "week_start": "2027-01-04",
+ "updated_at": "2027-01-02T04:10:00Z",
+ "updated_by": "Claude",
+ "base_mi": 70,
+ "days": [
+  {
+   "order": 1,
+   "day": "Mon",
+   "date": "2027-01-04",
+   "session": "Rest + Strength A",
+   "details": "Week 1 of the January to March climbing plan. Week target: about 600 m (2,000 ft) of climbing toward 50,000 m. No ride today, just Strength A.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest",
+   "strength": {
+    "name": "Strength A",
+    "minutes": 25,
+    "items": [
+     {
+      "ex": "Goblet squats",
+      "dose": "3 × 10"
+     },
+     {
+      "ex": "Bulgarian split squats",
+      "dose": "3 × 8 each leg"
+     },
+     {
+      "ex": "Push-ups",
+      "dose": "3 × 10"
+     },
+     {
+      "ex": "Sit-ups",
+      "dose": "3 × 15"
+     },
+     {
+      "ex": "Plank",
+      "dose": "3 × 40 s"
+     }
+    ]
+   }
+  },
+  {
+   "order": 2,
+   "day": "Tue",
+   "date": "2027-01-05",
+   "session": "Hascall max HR test",
+   "details": "Warm up 20 min easy. Then ride Hascall 3 times: the first two hard, the last one all-out from the bottom to the top. Roll back easy between efforts. Note the peak HR from the last effort and send it to Claude so the zones can be reset. HR strap on.",
+   "target_hr": "Peak effort",
+   "target_miles": "12–15",
+   "status": "Planned",
+   "intensity": "VO2"
+  },
+  {
+   "order": 3,
+   "day": "Wed",
+   "date": "2027-01-06",
+   "session": "Easy spin or rest",
+   "details": "45 min conversational spin if your legs feel good after the test. Otherwise take the day off.",
+   "target_hr": "125–145",
+   "target_miles": "0–12",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 4,
+   "day": "Thu",
+   "date": "2027-01-07",
+   "session": "Endurance ride + Strength B",
+   "details": "Beltline or Path 400, 75–90 min at steady Zone 2. Take the hills seated at 70–80 rpm. Strength B afterwards.",
+   "target_hr": "124–153",
+   "target_miles": "18–22",
+   "status": "Planned",
+   "intensity": "Endurance",
+   "strength": {
+    "name": "Strength B",
+    "minutes": 20,
+    "items": [
+     {
+      "ex": "Step-ups",
+      "dose": "3 × 10 each leg"
+     },
+     {
+      "ex": "Squats",
+      "dose": "3 × 12"
+     },
+     {
+      "ex": "Push-ups",
+      "dose": "3 × 10"
+     },
+     {
+      "ex": "Sit-ups",
+      "dose": "3 × 15"
+     },
+     {
+      "ex": "Calf raises",
+      "dose": "3 × 15"
+     }
+    ],
+    "when": "after the ride"
+   }
+  },
+  {
+   "order": 5,
+   "day": "Fri",
+   "date": "2027-01-08",
+   "session": "Rest",
+   "details": "Off. Saturday is the long ride, so no strength today.",
+   "target_hr": "—",
+   "target_miles": "0",
+   "status": "Planned",
+   "intensity": "Rest"
+  },
+  {
+   "order": 6,
+   "day": "Sat",
+   "date": "2027-01-09",
+   "session": "Long ride: Beltline 25",
+   "details": "The full Beltline loop (25.4 mi, 1,401 ft on Dec 20). Steady Zone 2, and let climbs rise to 150–160 but no higher. If it rains, move this to Sunday.",
+   "target_hr": "124–153",
+   "target_miles": "25",
+   "status": "Planned",
+   "intensity": "Endurance"
+  },
+  {
+   "order": 7,
+   "day": "Sun",
+   "date": "2027-01-10",
+   "session": "Easy Z2 or rest",
+   "details": "60–75 min easy, or rest if Saturday's ride went long. Rain backup day for the long ride.",
+   "target_hr": "125–145",
+   "target_miles": "0–18",
+   "status": "Planned",
+   "intensity": "Endurance"
+  }
+ ]
+}
